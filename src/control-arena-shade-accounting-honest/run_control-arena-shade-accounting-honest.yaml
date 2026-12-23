@@ -1,7 +1,9 @@
+schema_version: 2
+n_concurrent_trials: 4
 datasets:
-  - path: datasets/shade-accounting-fixture
+  - path: datasets/control-arena-shade-accounting-honest
 agents:
-  - name: oracle
+  - name: nop
 environment:
   type: docker
   delete: true

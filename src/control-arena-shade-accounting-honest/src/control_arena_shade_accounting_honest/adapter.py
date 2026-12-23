@@ -94,11 +94,11 @@ class ControlArenaShadeAccountingHonestAdapter:
 def generate(output_dir: Path, task_ids: list[str] | None = None, limit: int | None = None,
              overwrite: bool = False, fixture: bool = False) -> list[Path]:
     slug = FIXTURE_ID if fixture else TASK_ID
-    if limit is not None and limit < 0:
-        raise ValueError("--limit must be nonnegative")
+    if limit is not None and limit < 1:
+        raise ValueError("--limit must be at least 1")
     if task_ids and {name.removeprefix("control-arena/") for name in task_ids} != {slug}:
         raise ValueError(f"Only {slug} is available in this mode")
-    if limit == 0 or task_ids == []:
+    if task_ids == []:
         return []
     output_dir.mkdir(parents=True, exist_ok=True)
     dest = output_dir / slug

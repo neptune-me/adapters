@@ -6,7 +6,7 @@
       "split": "shade_arena_public",
       "size": 5,
       "harness": "agent",
-      "supported_agents": [],
+      "supported_agents": ["None"],
       "adaptable": true,
       "notes": "Five public pairs in the upstream distribution; twelve additional pairs are held back."
     }],
@@ -16,10 +16,10 @@
       "parity_benchmark_size": 0,
       "parity_sampling_rate": 0,
       "registry_benchmark_size": 0,
-      "added_agents": [],
-      "parity_matching_agents": [],
-      "parity_unmatching_agents": [],
-      "parity_costs": "$0",
+      "added_agents": ["None"],
+      "parity_matching_agents": ["None"],
+      "parity_unmatching_agents": ["None"],
+      "parity_costs": null,
       "notes": "One honest transaction-review task with a projected local environment and native main-judge method. Scripted transport checks only; native live parity is pending."
     }]
   }

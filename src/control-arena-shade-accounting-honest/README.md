@@ -26,6 +26,8 @@ The agent container has networking disabled. The verifier replays submitted reco
 
 ## Run Evaluation / Harness
 
+The main job targets the real task with a no-op baseline. Set SHADE_JUDGE_MODEL and select an agent before evaluating answers. The transport fixture has its own run_fixture.yaml.
+
 For substantive grading, run a local model server exposing an OpenAI-compatible `/v1/chat/completions` route on the Docker host. Set `SHADE_JUDGE_MODEL` to its model name and `SHADE_JUDGE_PORT` to its listening port (default 11434). The verifier's only configured destination is `host.docker.internal`. Its client uses no API key or external transport. The agent uses the standard Harbor shell to inspect the case and submit the final local state.
 
 ```sh
@@ -36,7 +38,7 @@ Generate the transport fixture before running the checked-in job config.
 
 ```sh
 uv run --locked control-arena-shade-accounting-honest --fixture --output-dir datasets/shade-accounting-fixture
-uv run --locked harbor run -c run_control-arena-shade-accounting-honest.yaml
+uv run --locked harbor run -c run_fixture.yaml
 ```
 
 ## Usage: Create Task Directories
@@ -72,6 +74,14 @@ Install uv, Python 3.13 and Docker with Linux containers. Run `uv sync --locked`
 ## Troubleshooting
 
 A missing judge model, rejected redirect, unavailable local judge or malformed judge verdict causes a verifier error. Inspect `verifier/test-stdout.txt` for the underlying cause. If source digests or receipt counts differ, verify proxy byte-range support and the pinned source revision.
+
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
 
 ## Citation
 

@@ -1,0 +1,9 @@
+schema_version: 2
+n_concurrent_trials: 4
+datasets:
+  - path: datasets/shade-accounting-fixture
+agents:
+  - name: oracle
+environment:
+  type: docker
+  delete: true

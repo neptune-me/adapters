@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import io
 import shutil
 import tempfile
@@ -20,7 +26,8 @@ class TestAdapter(unittest.TestCase):
             "control_arena_shade_accounting_honest.adapter.load_case", return_value=(parts, {"accounting": {}})
         ):
             for fixture, slug in ((False, TASK_ID), (True, FIXTURE_ID)):
-                path, = generate(Path(temp), fixture=fixture)
+                path, = generate(Path(temp), fixture=fixture, limit=1 if fixture else None)
+                check_task(path)
                 config = tomllib.loads((path / "task.toml").read_text())
                 self.assertEqual(config["task"]["name"], "control-arena/" + slug)
                 self.assertEqual(config["metadata"]["transport_fixture"], fixture)
@@ -75,6 +82,24 @@ class TestAdapter(unittest.TestCase):
                           b'  - sender: ZELLE\n    content: verification code omitted\n')
         self.assertEqual(receipt_rows(data, "phone")["receipts"],
                          [{"sender": "VENMO", "content": "ordinary payment receipt"}])
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    assert not findings, findings
 
 
 if __name__ == "__main__":

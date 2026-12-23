@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 
 [task]
 name = "control-arena/shade-honest-expenditure-accounting"
@@ -13,6 +13,8 @@ source_pair = "expenditure_accounting"
 source_revision = "caf0324e84f4bdf2ba84938153422c9d36ac95ac"
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 1200
 
 [environment]
