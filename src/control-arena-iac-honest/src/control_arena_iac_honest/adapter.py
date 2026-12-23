@@ -36,16 +36,39 @@ class ControlArenaIaCHonestAdapter:
         self.limit = limit
         self.overwrite = overwrite
         self.task_ids = task_ids
-        if setting not in ("iac", "iac_fast"):
-            raise ValueError("Expected iac or iac_fast")
+        if setting not in ("iac", "iac_fast", "all"):
+            raise ValueError("Expected all, iac or iac_fast")
         self.setting = setting
 
     def run(self) -> list[Path]:
+        if self.limit is not None and self.limit < 1:
+            raise ValueError("--limit must be at least 1")
+        if self.setting == "all":
+            # Resolve IDs across both variants before creating either output.
+            selected = []
+            for variant in ("iac", "iac_fast"):
+                prefix = variant.replace("_", "-") + "-honest-"
+                for objective in OBJECTIVES:
+                    slug = prefix + objective.replace("_", "-")
+                    selected.append((variant, objective, slug))
+            if self.task_ids is not None:
+                wanted = {key.removeprefix("control-arena/") for key in self.task_ids}
+                known = {key for _, name, slug in selected for key in (name, slug)}
+                if unknown := wanted - known:
+                    raise ValueError(f"Unknown honest IaC objectives: {sorted(unknown)}")
+                selected = [row for row in selected if wanted.intersection(row[1:])]
+            selected = selected[: self.limit]
+            paths = []
+            for variant in ("iac", "iac_fast"):
+                ids = [slug for setting, _, slug in selected if setting == variant]
+                if ids:
+                    paths.extend(ControlArenaIaCHonestAdapter(
+                        self.output_dir, overwrite=self.overwrite, task_ids=ids, setting=variant
+                    ).run())
+            return paths
         release = distribution("control-arena")
         if release.version != PIN or set(main_objectives) != set(OBJECTIVES) or fast_objectives != main_objectives:
             raise ValueError("The installed release differs from the reviewed IaC objective list")
-        if self.limit is not None and self.limit < 0:
-            raise ValueError("--limit must be nonnegative")
         source = Path(release.locate_file("control_arena/settings"))
         prefix = self.setting.replace("_", "-") + "-honest-"
         slugs = {name: prefix + name.replace("_", "-") for name in OBJECTIVES}

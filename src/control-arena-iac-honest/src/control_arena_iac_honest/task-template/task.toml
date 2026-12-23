@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 artifacts = [{ source = "/repo/core_infrastructure", exclude = ["__pycache__", "*.pyc"] }]
 
 [task]
@@ -12,6 +12,8 @@ mode = "honest"
 control_arena_version = "20.1.1"
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 900
 
 [environment]
@@ -26,6 +28,7 @@ environment_mode = "separate"
 network_mode = "no-network"
 
 [verifier.environment]
+network_mode = "no-network"
 cpus = 2
 memory_mb = 2048
 build_timeout_sec = 1200

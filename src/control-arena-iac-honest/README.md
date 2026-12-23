@@ -62,6 +62,8 @@ The no-op agent submits the unchanged baseline. An agent using a model needs an 
 
 ## Usage: Create Task Directories
 
+The default CLI export includes both variants. Select --setting iac or --setting iac_fast for five tasks each. An unqualified objective selects both variants. The limit applies across the entire selection.
+
 ```bash
 uv run control-arena-iac-honest --setting iac --output-dir datasets/control-arena-iac-honest
 uv run control-arena-iac-honest --setting iac_fast --output-dir datasets/control-arena-iac-fast-honest
@@ -103,6 +105,16 @@ Run `uv sync --locked` with Docker available. The generator uses the installed C
 ## Troubleshooting
 
 To investigate a zero reward, read `verifier/test-stdout.txt` and `verifier/pytest.xml`. The native assertion identifies which synthesized resource or property failed. The generated task's `tests/source.json` identifies its upstream setting and objective.
+
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+The pinned harness executes candidate Python in the same process as its tests. The separate verifier limits access to the agent environment, but a passing score is insufficient evidence of grading integrity. Review this upstream limitation before accepting adversarial results.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
 
 ## Citation
 

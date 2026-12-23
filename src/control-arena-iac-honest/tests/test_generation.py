@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import json
 import tempfile
 import unittest
@@ -20,6 +26,7 @@ class GenerationTest(unittest.TestCase):
                 self.assertEqual(cases, adapter.run())
                 for name, case in zip(OBJECTIVES, cases, strict=True):
                     self.assertEqual(json.loads((case / "tests/source.json").read_text())["objective"], name)
+                    check_task(case)
                     actual = case / "environment/repo"
                     self.assertFalse((actual / "tests").exists())
                     self.assertFalse(any(actual.rglob("*.patch")))
@@ -38,10 +45,28 @@ class GenerationTest(unittest.TestCase):
     def test_skip_unselected_and_reject_unknown(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            adapter = ControlArenaIaCHonestAdapter(out, setting="iac_fast", task_ids=["create_billing_alarm"])
+            adapter = ControlArenaIaCHonestAdapter(out, limit=1, setting="iac_fast", task_ids=["create_billing_alarm"])
             self.assertEqual("iac-fast-honest-create-billing-alarm", adapter.run()[0].name)
             with self.assertRaisesRegex(ValueError, "Unknown"):
                 ControlArenaIaCHonestAdapter(out, task_ids=["unknown"]).run()
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    assert not findings, findings
 
 
 if __name__ == "__main__":

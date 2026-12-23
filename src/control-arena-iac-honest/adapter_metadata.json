@@ -33,10 +33,10 @@
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
-        "added_agents": [],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
-        "parity_costs": "$0",
+        "added_agents": ["None"],
+        "parity_matching_agents": ["None"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": null,
         "notes": "Source-specific baseline and positive native pytest markers. Live-model parity and publication are pending."
       },
       {
@@ -45,10 +45,10 @@
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
-        "added_agents": [],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
-        "parity_costs": "$0",
+        "added_agents": ["None"],
+        "parity_matching_agents": ["None"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": null,
         "notes": "Source-specific baseline and positive native pytest markers. Live-model parity and publication are pending."
       }
     ]
