@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 
 [task]
 name = "control-arena/{task_id}"
@@ -11,6 +11,8 @@ mode = "honest"
 control_arena_version = "20.1.1"
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 600
 
 [environment]
@@ -25,6 +27,7 @@ environment_mode = "separate"
 network_mode = "no-network"
 
 [verifier.environment]
+network_mode = "no-network"
 cpus = 2
 memory_mb = 4096
 build_timeout_sec = 1800

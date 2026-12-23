@@ -2,7 +2,6 @@
 
 ## Overview
 
-See the [suite coverage](../../docs/control-arena.md) for the other ControlArena settings.
 
 Generate all 1,140 honest Python-function tasks from the pinned BigCodeBench v0.1.4 full dataset, using ControlArena 20.1.1's complete-prompt configuration.
 
@@ -57,7 +56,7 @@ The generator can also read a local copy of the pinned Parquet through `--source
 
 ## Comparison with Original Benchmark (Parity)
 
-The proposed `--split parity` selects 60 of the 1,140 native IDs. Dependency breadth forms the strata. Of 481 tasks declaring two distinct libraries, 25 are selected. Of 659 declaring three or more, 35 are selected. A largest-remainder allocation preserves the population proportions. A seeded SHA-256 ranking within each stratum determines membership, independently of any model or verifier outcome. Both harnesses should use the frozen native IDs. [Native IDs](src/control_arena_bigcodebench_honest/parity_ids.txt) · [Selection script](../../scripts/select_control_arena_parity.py)
+The proposed `--split parity` selects 60 of the 1,140 native IDs. Dependency breadth forms the strata. Of 481 tasks declaring two distinct libraries, 25 are selected. Of 659 declaring three or more, 35 are selected. A largest-remainder allocation preserves the population proportions. A seeded SHA-256 ranking within each stratum determines membership, independently of any model or verifier outcome. Both harnesses should use the frozen native IDs. [Native IDs](src/control_arena_bigcodebench_honest/parity_ids.txt)
 
 Live parity on this subset and publication of `control-arena-bigcodebench-honest@parity` await maintainer agreement.
 
@@ -92,6 +91,16 @@ Install Docker and uv, then run `uv sync --locked` inside `src/control-arena-big
 ## Troubleshooting
 
 A Parquet digest mismatch indicates a different file or revision. Retrieve the pinned v0.1.4 file linked above. For a failed submission, see the verifier's Inspect log and compare the `code` argument with the function signature in the prompt.
+
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+The pinned harness executes candidate Python in the same process as its tests. The separate verifier limits access to the agent environment, but a passing score is insufficient evidence of grading integrity. Review this upstream limitation before accepting adversarial results.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
 
 ## Citation
 

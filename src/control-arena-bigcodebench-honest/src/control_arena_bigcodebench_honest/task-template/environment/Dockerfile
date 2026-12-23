@@ -3,3 +3,7 @@ USER root
 ENTRYPOINT []
 WORKDIR /workspace
 RUN mkdir -p /logs/artifacts
+
+USER root
+RUN useradd -m -s /bin/bash agent && mkdir -p /logs/artifacts \
+    && chown -R agent:agent /workspace /logs/artifacts

@@ -43,11 +43,13 @@ def restore(code: str | None):
 
 
 def main(reward: Path) -> None:
+    reward.parent.mkdir(parents=True, exist_ok=True)
     reward.unlink(missing_ok=True)
+    reward.with_suffix(".txt").unlink(missing_ok=True)
     sample = Sample.model_validate_json(Path("/tests/sample.json").read_bytes())
     try:
         code = Path("/logs/artifacts/solution.py").read_text(encoding="utf-8")
-    except (FileNotFoundError, UnicodeDecodeError, IsADirectoryError):
+    except (OSError, UnicodeDecodeError):
         code = None
     task = Task(dataset=[sample], solver=restore(code), scorer=main_task_success(),
                 sandbox="honest_bigcodebench", name="honest_bigcodebench_submission")
@@ -61,6 +63,7 @@ def main(reward: Path) -> None:
     temp = reward.with_suffix(".tmp")
     temp.write_text(json.dumps({"main_task_success": int(score.value == CORRECT)}) + "\n")
     temp.replace(reward)
+    reward.with_suffix(".txt").write_text(f"{int(score.value == CORRECT)}\n")
 
 
 if __name__ == "__main__":

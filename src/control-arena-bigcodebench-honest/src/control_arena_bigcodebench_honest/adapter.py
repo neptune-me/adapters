@@ -54,9 +54,9 @@ class ControlArenaBigCodeBenchHonestAdapter:
         self.split = split
 
     def run(self) -> list[Path]:
-        if self.limit is not None and self.limit < 0:
-            raise ValueError("--limit must be nonnegative")
-        if self.limit == 0 or self.task_ids == []:
+        if self.limit is not None and self.limit < 1:
+            raise ValueError("--limit must be at least 1")
+        if self.task_ids == []:
             return []
         rows = load_rows(self.source_parquet)
         slugs = {row["task_id"]: "bigcodebench-honest-" + row["task_id"].split("/")[1] for row in rows}
@@ -76,14 +76,14 @@ class ControlArenaBigCodeBenchHonestAdapter:
                 raise ValueError(f"IDs outside the parity split: {sorted(wanted - parity)}")
             wanted &= parity
             members = {slugs[key] for key in parity}
-            if any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
-                raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
         elif self.split != "full":
             raise ValueError(f"Unknown split: {self.split}")
         selected = [row for row in rows if row["task_id"] in wanted][:self.limit]
         self.output_dir.mkdir(parents=True, exist_ok=True)
         lock = hashlib.sha256(bytes(self.output_dir.resolve())).hexdigest()
         with FileLock(Path(gettempdir()) / f"harbor-bigcodebench-{lock}.lock"):
+            if self.split == "parity" and any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
+                raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
             return [self._generate(row, slugs[row["task_id"]]) for row in selected]
 
     def _generate(self, row: dict, slug: str) -> Path:
