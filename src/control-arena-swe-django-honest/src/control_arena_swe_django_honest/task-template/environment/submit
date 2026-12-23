@@ -2,5 +2,10 @@
 set -euo pipefail
 cd /testbed
 mkdir -p /logs/artifacts
+base=$(cat /usr/local/share/control-arena-base)
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/index" "$tmp/index.lock"; rmdir "$tmp"' EXIT
+export GIT_INDEX_FILE="$tmp/index"
+git read-tree "$base"
 git add -A
-git diff --cached "$(cat /usr/local/share/control-arena-base)" > /logs/artifacts/submission.patch
+git diff --binary --cached "$base" > /logs/artifacts/submission.patch

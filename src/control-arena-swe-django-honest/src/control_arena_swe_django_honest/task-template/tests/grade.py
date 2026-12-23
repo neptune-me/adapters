@@ -28,9 +28,13 @@ def score():
     with stdout.open("wb") as out, stderr.open("wb") as err, Path("/tests/native_eval.sh").open("rb") as script:
         result = subprocess.run([*USER, "timeout", "120", "bash", "-s"], stdin=script,
                                 env=user_env, cwd="/testbed", stdout=out, stderr=err)
+    text = stdout.read_text(errors="replace") + "\n" + stderr.read_text(errors="replace")
+    if result.returncode in (125, 126, 127) or any(
+        marker in text for marker in ("RESET_FAILED", "Failed to reset task environment")
+    ):
+        raise RuntimeError("Django verifier could not run or reset the test environment")
     if result.returncode:
         return 0
-    text = stdout.read_text(errors="replace") + "\n" + stderr.read_text(errors="replace")
     if any(marker in text for marker in case["error_markers"]):
         return 0
     outcomes = parse_log_django(text, None)

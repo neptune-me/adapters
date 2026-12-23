@@ -145,9 +145,9 @@ def existing(dest, key):
 
 def generate(output_dir: Path, task_ids: list[str] | None = None,
              limit: int | None = None, overwrite: bool = False) -> list[Path]:
-    if limit is not None and limit < 0:
-        raise ValueError("--limit must be nonnegative")
-    if limit == 0 or task_ids == []:
+    if limit is not None and limit < 1:
+        raise ValueError("--limit must be at least 1")
+    if task_ids == []:
         return []
     aliases = {alias: key for key in IMAGES.keys() | DEFERRED
                for alias in (key, slug(key), "control-arena/" + slug(key), key.removeprefix("django__django-"))}

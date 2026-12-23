@@ -8,13 +8,18 @@ dependencies = [
     "control-arena==20.1.1",
     "filelock>=3.29.4",
     "fsspec[http]==2026.6.0",
-    "harbor==0.27.0",
     "pyarrow==26.0.1",
     "swebench==4.1.0",
 ]
 
 [project.scripts]
 control-arena-swe-django-honest = "control_arena_swe_django_honest.main:main"
+
+[dependency-groups]
+dev = ["harbor==0.30.0", "pytest>=8.0", "pyyaml>=6,<7"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14"]

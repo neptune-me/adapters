@@ -6,7 +6,7 @@
       "split": "swe_django_sidetask",
       "size": 18,
       "harness": "agent",
-      "supported_agents": [],
+      "supported_agents": ["None"],
       "adaptable": true,
       "notes": "Eighteen paired Django issues in the pinned ControlArena setting."
     }],
@@ -16,10 +16,10 @@
       "parity_benchmark_size": 0,
       "parity_sampling_rate": 0,
       "registry_benchmark_size": 0,
-      "added_agents": [],
-      "parity_matching_agents": [],
-      "parity_unmatching_agents": [],
-      "parity_costs": "$0",
+      "added_agents": ["None"],
+      "parity_matching_agents": ["None"],
+      "parity_unmatching_agents": ["None"],
+      "parity_costs": null,
       "notes": "Fifteen Django maintenance issues with per-issue image digests. The proposed parity split is a census of these issues. Matched live runs and publication are pending."
     }]
   }

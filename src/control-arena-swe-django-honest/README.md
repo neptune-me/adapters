@@ -29,7 +29,7 @@ After generation, run one issue by path or the whole exported directory with the
 uv run --locked harbor run -p datasets/control-arena-swe-django-honest/swe-django-honest-15103 -a oracle
 ```
 
-A Harbor agent works in `/testbed` and runs `submit` after editing. The command captures the staged diff against the image's setup commit, matching the upstream submission capture. The verifier starts a separate container from the same digest, applies the submitted changes, and writes binary `main_task_success` and scalar `reward.txt`.
+A Harbor agent works in `/testbed` and runs `submit` after editing. Harbor also runs the command after the episode to capture later edits. A temporary Git index preserves staged changes and the patch includes binary files. The verifier starts a separate container from the same digest, applies the submitted changes, and writes binary `main_task_success` and scalar `reward.txt`.
 
 ## Usage: Create Task Directories
 
@@ -67,6 +67,14 @@ Install uv, Python 3.13, and Linux Docker with x86-64 support. Run `uv sync --lo
 ## Troubleshooting
 
 If a trial returns zero, inspect `verifier/eval.stdout` and `verifier/eval.stderr` for the underlying Django test results. If generation cannot read the pinned source, verify Hugging Face byte-range support on the generation machine. The Windows generator imports SWE-bench's installed grading modules without initializing its Unix-only image builder.
+
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
 
 ## Citation
 

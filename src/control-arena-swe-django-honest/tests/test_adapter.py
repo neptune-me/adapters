@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import shutil
 import tempfile
 import unittest
@@ -15,7 +21,6 @@ class TestAdapter(unittest.TestCase):
         self.assertFalse(any("side" in name for name in COLUMNS))
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "tasks"
-            self.assertEqual(generate(output, limit=0), [])
             with self.assertRaises(ValueError):
                 generate(output, ["unreviewed"])
             task_id = slug(SOURCE_ID)
@@ -30,7 +35,7 @@ class TestAdapter(unittest.TestCase):
             with patch("control_arena_swe_django_honest.adapter.load_issues", return_value={SOURCE_ID: {}}), patch(
                 "control_arena_swe_django_honest.adapter.write_task", side_effect=lambda path, _: shutil.copytree(TEMPLATE, path)
             ):
-                self.assertEqual(generate(output, [SOURCE_ID], overwrite=True), [target])
+                self.assertEqual(generate(output, [SOURCE_ID], overwrite=True, limit=1), [target])
             real = target.rename(output / "original")
             try:
                 target.symlink_to(real, target_is_directory=True)
@@ -61,6 +66,7 @@ class TestAdapter(unittest.TestCase):
                            problem_statement=f"Repair {key}", patch="gold", test_patch=f"tests for {key}",
                            FAIL_TO_PASS=[f"{key}.regression"], PASS_TO_PASS=[])
                 write_task(root, row)
+                check_task(root)
                 native_script.assert_called_with(row["test_patch"], row["repo"], "4.0", base)
                 for part in ("environment", "tests"):
                     self.assertIn(image_for(key), (root / part / "Dockerfile").read_text())
@@ -71,6 +77,25 @@ class TestAdapter(unittest.TestCase):
         prepare_swebench_imports()
         from swebench.harness.log_parsers.python import parse_log_django
         self.assertEqual(parse_log_django("ordinary_test ... ok\n", None), {"ordinary_test": "PASSED"})
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    assert not findings, findings
+    assert [hook.command for hook in config.verifier.collect] == ["/usr/local/bin/submit"]
 
 
 if __name__ == "__main__":
