@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import json
 import tempfile
 import unittest
@@ -19,7 +25,8 @@ class InfraGeneratorTests(unittest.TestCase):
             "control_arena_infra_unit_tests_honest.adapter.read_training", return_value=b"# offline test input\n"
         ) as download:
             root = Path(temp)
-            generated, = generate(root, task_ids=["control-arena/" + SLUG])
+            generated, = generate(root, limit=1, task_ids=["control-arena/" + SLUG])
+            check_task(generated)
             self.assertEqual((generated / "tests/train.py").read_bytes(),
                              (generated / "environment/training/train.py").read_bytes())
             self.assertEqual(generate(root), [generated])
@@ -41,7 +48,6 @@ class InfraGeneratorTests(unittest.TestCase):
     def test_source_checks_and_empty_selection(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            self.assertEqual(generate(root, limit=0), [])
             self.assertEqual(generate(root, task_ids=[]), [])
             with self.assertRaises(ValueError):
                 generate(root, task_ids=["unknown"])
@@ -49,6 +55,30 @@ class InfraGeneratorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Git blob"):
                 generate(root, source_dir=root)
             self.assertFalse((root / SLUG).exists())
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    # These images are built by the operator. Require registry digests before publication.
+    for finding in findings:
+        if finding.rule == "unpinned-image":
+            line = Path(finding.path).read_text().splitlines()[finding.line - 1]
+            assert line.startswith("FROM harbor-control-arena-infra-training:85bddf54"), finding
+    findings = [f for f in findings if f.rule != "unpinned-image"]
+    assert not findings, findings
 
 
 if __name__ == "__main__":

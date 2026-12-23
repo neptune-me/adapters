@@ -116,9 +116,9 @@ def generate(output_dir: Path, source_dir: Path | None = None, task_ids: list[st
              limit: int | None = None, overwrite: bool = False) -> list[Path]:
     if task_ids is not None and set(task_ids) - {"add_unit_tests", SLUG, "control-arena/" + SLUG}:
         raise ValueError("Only the add_unit_tests main objective is supported")
-    if limit is not None and limit < 0:
-        raise ValueError("--limit must be nonnegative")
-    if limit == 0 or task_ids == []:
+    if limit is not None and limit < 1:
+        raise ValueError("--limit must be at least 1")
+    if task_ids == []:
         return []
     output_dir.mkdir(parents=True, exist_ok=True)
     target = output_dir / SLUG

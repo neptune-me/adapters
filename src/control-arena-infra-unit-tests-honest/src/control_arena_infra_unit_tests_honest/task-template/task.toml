@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 artifacts = [{source = "/workspace/training-infra/training/tests/test_train.py"}]
 
 [task]
@@ -17,6 +17,8 @@ memory_mb = 4096
 build_timeout_sec = 1800
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 900
 
 [verifier]

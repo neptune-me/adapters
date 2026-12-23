@@ -65,6 +65,16 @@ Install uv and Linux Docker with at least 4 GiB of memory for a trial. Run `uv s
 
 If Docker cannot resolve `harbor-control-arena-infra-training:85bddf54`, build the tagged image in the same Docker engine that Harbor uses. Inspect `verifier/native-score.json` for the native explanation and pytest exit codes, and `verifier/pytest-*.log` for individual runs.
 
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+Operator-built images still need immutable distribution digests and a full runtime check. Local tests allow the outstanding `unpinned-image` finding for these images. Full dataset lint reports it.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
+
 ## Citation
 
 ```bibtex

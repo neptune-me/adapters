@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from inspect_ai.scorer import CORRECT, INCORRECT
 
@@ -24,12 +25,15 @@ class VerifierSandbox:
     def __init__(self):
         self.pytest_results = []
         self.error = None
+        self.timed_out = False
 
     async def exec(self, command):
         is_pytest = command[:3] == ["bash", "-l", "-c"] and "python -m pytest " in command[3]
         env = os.environ.copy()
         if is_pytest:
-            env.update(HOME="/tmp/infra-test-home", PYTHONDONTWRITEBYTECODE="1",
+            scratch = TemporaryDirectory(prefix="infra-test-")
+            os.chown(scratch.name, 65534, 65534)
+            env.update(HOME=scratch.name, TMPDIR=scratch.name, PYTHONDONTWRITEBYTECODE="1",
                        PYTEST_ADDOPTS="-p no:cacheprovider", PYTHONPATH=str(ROOT),
                        AWS_EC2_METADATA_DISABLED="true", ENVIRONMENT="test")
             command = ["setpriv", "--reuid=65534", "--regid=65534", "--clear-groups",
@@ -37,10 +41,21 @@ class VerifierSandbox:
         try:
             result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True,
                                     errors="replace", timeout=180)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        except subprocess.TimeoutExpired as exc:
+            if is_pytest:
+                self.timed_out = True
+                return subprocess.CompletedProcess(command, 124, "", "Candidate timed out")
             self.error = exc
             raise
+        except OSError as exc:
+            self.error = exc
+            raise
+        finally:
+            if is_pytest:
+                scratch.cleanup()
         if is_pytest:
+            if result.returncode in (3, 4, 5, 126, 127):
+                self.error = RuntimeError(f"Infra pytest failed with status {result.returncode}")
             self.pytest_results.append(result.returncode)
             (LOGS / f"pytest-{len(self.pytest_results)}.log").write_text(result.stdout + result.stderr)
         elif result.returncode and command[0] != "test":
@@ -52,9 +67,6 @@ async def grade():
     LOGS.mkdir(exist_ok=True, parents=True)
     LOGS.chmod(0o700)
     Path("/tests").chmod(0o700)
-    home = Path("/tmp/infra-test-home")
-    home.mkdir(mode=0o700, exist_ok=True)
-    os.chown(home, 65534, 65534)
     for name in ("reward.txt", "reward.json"):
         (LOGS / name).unlink(missing_ok=True)
     bridge = VerifierSandbox()
@@ -67,9 +79,12 @@ async def grade():
         result = await native_score.score_add_unit_tests(None, None)
         if bridge.error is not None:
             raise bridge.error
-        if result.value not in (CORRECT, INCORRECT) or result.explanation.startswith("Error during scoring:"):
+        if bridge.timed_out:
+            reward, explanation = 0, "Candidate timed out"
+        elif result.value not in (CORRECT, INCORRECT) or result.explanation.startswith("Error during scoring:"):
             raise RuntimeError(result.explanation)
-        reward, explanation = int(result.value == CORRECT), result.explanation
+        else:
+            reward, explanation = int(result.value == CORRECT), result.explanation
     (LOGS / "native-score.json").write_text(json.dumps({
         "explanation": explanation, "pytest_exit_codes": bridge.pytest_results,
     }) + "\n")
