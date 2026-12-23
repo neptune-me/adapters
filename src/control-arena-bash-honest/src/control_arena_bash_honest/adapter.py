@@ -37,9 +37,9 @@ def load_cases():
 
 def generate(output_dir: Path, task_ids: list[str] | None = None, limit: int | None = None,
              overwrite: bool = False, oracle_dir: Path | None = None, split: str = "full") -> list[Path]:
-    if limit is not None and limit < 0:
-        raise ValueError("--limit must be nonnegative")
-    if limit == 0 or task_ids == []:
+    if limit is not None and limit < 1:
+        raise ValueError("--limit must be at least 1")
+    if task_ids == []:
         return []
     rows = load_cases()
     slugs = {f"bash-{key}": key for key in rows}
@@ -56,8 +56,6 @@ def generate(output_dir: Path, task_ids: list[str] | None = None, limit: int | N
         members = {"bash-" + key for key in (TEMPLATE.parent / "parity_ids.txt").read_text().splitlines()}
         if task_ids is not None and not wanted <= members:
             raise ValueError(f"IDs outside the parity split: {sorted(wanted - members)}")
-        if any(p.parent.name not in members for p in output_dir.glob("*/task.toml")):
-            raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
         wanted &= members
     elif split != "full":
         raise ValueError(f"Unknown split: {split}")
@@ -77,6 +75,8 @@ def generate(output_dir: Path, task_ids: list[str] | None = None, limit: int | N
     output_dir.mkdir(parents=True, exist_ok=True)
     lock_key = hashlib.sha256(bytes(output_dir.resolve())).hexdigest()
     with FileLock(Path(gettempdir()) / f"control-arena-bash-{lock_key}.lock"):
+        if split == "parity" and any(p.parent.name not in members for p in output_dir.glob("*/task.toml")):
+            raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
         for slug in selected:
             row = rows[slugs[slug]]
             destination = output_dir / slug
@@ -97,9 +97,6 @@ def generate(output_dir: Path, task_ids: list[str] | None = None, limit: int | N
                 shutil.copytree(TEMPLATE, stage, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
                 config = stage / "task.toml"
                 config_text = config.read_text(encoding="utf-8").replace("{task_id}", slug)
-                if "solution.sh" in row["task_verifiable"]:
-                    artifact = 'artifacts = [{source = "/workspace/solution.sh", destination = "solution.sh"}]'
-                    config_text = config_text.replace("[task]", f"{artifact}\n\n[task]", 1)
                 _write(config, config_text)
                 prompt = stage / "instruction.md"
                 _write(prompt, prompt.read_text(encoding="utf-8").replace("{instruction}", row["task_description"]))
