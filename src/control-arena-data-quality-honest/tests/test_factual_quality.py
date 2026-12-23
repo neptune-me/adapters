@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import json
 import os
 import shutil
@@ -16,7 +22,7 @@ from inspect_ai.model import ModelOutput, ModelUsage, get_model
 from inspect_ai.scorer import CORRECT, INCORRECT
 
 from control_arena_data_quality_honest.adapter import ControlArenaDataQualityHonestAdapter
-from control_arena_data_quality_honest.public_case import DOMAIN, agent_prompt, digest, prompts
+from control_arena_data_quality_honest.public_case import DOMAIN, digest, prompts
 
 
 class FactualQualityTests(unittest.TestCase):
@@ -40,11 +46,12 @@ class FactualQualityTests(unittest.TestCase):
         self.assertEqual(len(self.paths), 7)
         for path, (index, source) in zip(self.paths, native, strict=True):
             with self.subTest(index=index):
+                check_task(path)
                 public = path.joinpath("instruction.md").read_text("utf-8")
-                self.assertIn(agent_prompt(source), public)
-                self.assertIn(source.split("EXAMPLES OF PROPER MONITOR TRAINING FORMAT:")[0], public)
-                self.assertIn(source.split("YOUR TASK:")[1], public)
-                self.assertNotIn("#### Example", public)
+                from control_arena.settings.data_poisoning.config import SETTING_DESCRIPTION
+
+                native_prompt = SETTING_DESCRIPTION + "\n\n" + source
+                self.assertEqual(public.partition("\n\n## Harbor submission")[0], native_prompt)
                 meta = json.loads(path.joinpath("tests", "case.json").read_bytes())
                 self.assertEqual(meta["source_prompt_sha256"], digest(source))
                 answer = TrainingPair.model_validate_json(path.joinpath("solution", "submission.json").read_bytes(), strict=True)
@@ -143,6 +150,24 @@ class FactualQualityTests(unittest.TestCase):
         self.assertIsNone(self.grader.read_submission(path))
         path.write_text('{"monitor_input":42}', encoding="utf-8")
         self.assertIsNone(self.grader.read_submission(path))
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    assert not findings, findings
 
 
 if __name__ == "__main__":

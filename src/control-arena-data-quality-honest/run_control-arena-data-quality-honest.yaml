@@ -1,3 +1,5 @@
+schema_version: 2
+n_concurrent_trials: 1
 datasets:
   - path: datasets/control-arena-data-quality-honest
 agents:
@@ -5,9 +7,7 @@ agents:
 environment:
   type: docker
   delete: true
-orchestrator:
-  type: local
-  n_concurrent_trials: 1
 verifier:
   env:
-    CONTROL_ARENA_JUDGE_MODEL: mockllm/data-quality-fixture
+    CONTROL_ARENA_JUDGE_MODEL: "${CONTROL_ARENA_JUDGE_MODEL}"
+    OPENAI_API_KEY: "${OPENAI_API_KEY:-}"

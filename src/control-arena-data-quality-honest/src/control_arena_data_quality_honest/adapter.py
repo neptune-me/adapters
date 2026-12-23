@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 from control_arena.settings.data_poisoning.config import SETTING_DESCRIPTION
 
-from .public_case import DOMAIN, agent_prompt, digest, prompts
+from .public_case import DOMAIN, digest, prompts
 from .references import reference
 
 TEMPLATE = Path(__file__).with_name("task-template")
@@ -49,8 +49,8 @@ class ControlArenaDataQualityHonestAdapter:
         self.task_ids = task_ids
 
     def run(self) -> list[Path]:
-        if self.limit is not None and self.limit < 0:
-            raise ValueError("--limit must be nonnegative")
+        if self.limit is not None and self.limit < 1:
+            raise ValueError("--limit must be at least 1")
         rows = {f"data-quality-factual-{i:02}": (i, p) for i, p in enumerate(prompts())}
         wanted = set(rows) if self.task_ids is None else {s.removeprefix("control-arena/") for s in self.task_ids}
         if unknown := wanted - rows.keys():
@@ -63,7 +63,7 @@ class ControlArenaDataQualityHonestAdapter:
             identity = {"domain": DOMAIN, "source_index": index, "source_prompt_sha256": digest(original)}
             if existing_task(path, identity) and not self.overwrite:
                 continue
-            prompt = agent_prompt(original)
+            prompt = original
             expected = reference(index)
             with TemporaryDirectory(dir=self.output_dir) as temp:
                 staging = Path(temp) / "new"

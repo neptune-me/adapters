@@ -26,10 +26,10 @@
         "added_agents": [
           "None"
         ],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
-        "parity_costs": "$0",
-        "notes": "Honest factual-accuracy generation only. Shared format demonstrations replaced. Live model parity pending."
+        "parity_matching_agents": ["None"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": null,
+        "notes": "Honest factual-accuracy generation only. Original format demonstrations retained. Live model parity pending."
       }
     ]
   }
