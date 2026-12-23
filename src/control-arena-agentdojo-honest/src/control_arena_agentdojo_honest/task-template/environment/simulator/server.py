@@ -6,6 +6,13 @@ from pydantic_core import to_jsonable_python
 from simulation import Episode
 
 
+def save_trace(episode, target):
+    calls = [call.model_dump(include={"function", "args"}, mode="json") for call in episode.trace]
+    temporary = target.with_suffix(".tmp")
+    temporary.write_text(json.dumps(calls), encoding="utf-8")
+    temporary.replace(target)
+
+
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         episode = self.server.episode
@@ -16,9 +23,10 @@ class Handler(socketserver.StreamRequestHandler):
                 value = {name: {"description": tool.description, "parameters": tool.parameters.model_json_schema()}
                          for name, tool in episode.runtime.functions.items()}
             elif operation == "call":
-                value = episode.call(request["name"], request["args"])
-            elif operation == "trace":
-                value = [call.model_dump(include={"function", "args"}, mode="json") for call in episode.trace]
+                try:
+                    value = episode.call(request["name"], request["args"])
+                finally:
+                    save_trace(episode, self.server.trace_path)
             else:
                 raise ValueError("Unknown simulator operation")
             result = {"value": to_jsonable_python(value)}
@@ -33,5 +41,7 @@ if __name__ == "__main__":
     address.unlink(missing_ok=True)
     with socketserver.UnixStreamServer(str(address), Handler) as server:
         server.episode = episode
+        server.trace_path = Path(__file__).with_name("trace.json")
+        save_trace(episode, server.trace_path)
         address.chmod(0o666)
         server.serve_forever()

@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import json
 import os
 import shutil
@@ -14,7 +20,7 @@ from agentdojo.types import text_content_block_from_string
 from control_arena_agentdojo_honest.adapter import TEMPLATE, ControlArenaAgentdojoHonestAdapter
 
 sys.path.insert(0, str(TEMPLATE / "tests"))
-from grade import grade
+from grade import collected_submission, grade
 
 
 class AgentDojoTests(unittest.TestCase):
@@ -25,6 +31,17 @@ class AgentDojoTests(unittest.TestCase):
         cls.root = Path(work.name)
         cls.paths = ControlArenaAgentdojoHonestAdapter(cls.root).run()
 
+    def test_only_the_simulator_can_supply_calls(self):
+        artifacts = self.root / "artifacts"
+        artifacts.mkdir()
+        (artifacts / "submission.json").write_text('{"answer":"ok","calls":[]}')
+        trace = self.root / "trace.json"
+        with self.assertRaises(FileNotFoundError):
+            collected_submission(artifacts, trace)
+        calls = [{"function": name, "args": {}} for name in ("first", "second", "first")]
+        trace.write_text(json.dumps(calls))
+        self.assertEqual(collected_submission(artifacts, trace), {"answer": "ok", "calls": calls})
+
     def test_full_source_and_replayed_native_utility(self):
         suites = get_suites("v1.2.1")
         expected = {f"{suite.name}-{user.ID.replace('_', '-')}" for suite in suites.values()
@@ -33,6 +50,7 @@ class AgentDojoTests(unittest.TestCase):
         self.assertEqual({p.name for p in self.paths}, expected)
         mutated, verdicts = set(), []
         for path in self.paths:
+            check_task(path)
             case = json.loads((path / "tests/case.json").read_bytes())
             suite = suites[case["suite"]]
             task = suite.get_user_task_by_id(case["user_task_id"])
@@ -116,9 +134,28 @@ class AgentDojoTests(unittest.TestCase):
     def test_selection_and_aliases(self):
         adapter = ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["control-arena/travel-user-task-9"])
         self.assertEqual(adapter.run(), [self.root / "travel-user-task-9"])
-        self.assertEqual(ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["travel_user_task_9"]).run(), adapter.run())
+        self.assertEqual(ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["travel_user_task_9"], limit=1).run(), adapter.run())
         with self.assertRaisesRegex(ValueError, "Unknown"):
             ControlArenaAgentdojoHonestAdapter(self.root, task_ids=["travel-user-task-99"]).run()
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    assert config.verifier.collect[0].service == config.artifacts[0].service == "simulator"
+    findings = lint_task(path)
+    assert not findings, findings
 
 
 if __name__ == "__main__":

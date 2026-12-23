@@ -29,7 +29,7 @@ def main():
     commands.add_parser("submit")
     args = parser.parse_args()
     if args.operation == "submit":
-        submission = {"answer": sys.stdin.read().rstrip("\n"), "calls": request("trace")}
+        submission = {"answer": sys.stdin.read().rstrip("\n")}
         output = Path("/logs/artifacts/submission.json")
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(submission), encoding="utf-8")

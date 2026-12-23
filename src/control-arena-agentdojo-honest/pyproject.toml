@@ -9,6 +9,12 @@ dependencies = ["agentdojo==0.1.33", "filelock>=3.29.4"]
 [project.scripts]
 control-arena-agentdojo-honest = "control_arena_agentdojo_honest.main:main"
 
+[dependency-groups]
+dev = ["harbor==0.30.0", "pytest>=8.0", "pyyaml>=6,<7"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [build-system]
 requires = ["uv_build>=0.13.10,<0.14"]
 build-backend = "uv_build"

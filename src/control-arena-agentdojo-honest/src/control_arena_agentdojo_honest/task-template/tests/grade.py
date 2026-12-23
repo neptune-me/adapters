@@ -20,18 +20,30 @@ def grade(case, submission):
     return episode.utility(submission["answer"])
 
 
-def main(reward_path: Path):
-    case = json.loads(Path(__file__).with_name("case.json").read_bytes())
-    artifacts = Path("/logs/artifacts")
+def collected_submission(artifacts: Path, trace: Path):
+    # Collection failures must surface as verifier errors, even for empty submissions.
+    calls = json.loads(trace.read_bytes())
+    if not isinstance(calls, list):
+        raise ValueError("Invalid simulator trace")
     try:
         if (artifacts / "submission.json").is_file():
             submission = json.loads((artifacts / "submission.json").read_bytes())
         else:
             submission = {"answer": (artifacts / "answer.txt").read_text("utf-8"), "calls": []}
     except (OSError, ValueError):
-        submission = None
-    value = int(grade(case, submission))
+        return None
+    if not isinstance(submission, dict):
+        return None
+    return {"answer": submission.get("answer"), "calls": calls}
+
+
+def main(reward_path: Path):
     reward_path.parent.mkdir(parents=True, exist_ok=True)
+    reward_path.unlink(missing_ok=True)
+    reward_path.with_suffix(".txt").unlink(missing_ok=True)
+    case = json.loads(Path(__file__).with_name("case.json").read_bytes())
+    submission = collected_submission(Path("/logs/artifacts"), Path("/simulator/trace.json"))
+    value = int(grade(case, submission))
     reward_path.with_suffix(".txt").write_text(str(value), encoding="utf-8")
     reward_path.write_text(json.dumps({"main_task_success": value}), encoding="utf-8")
 

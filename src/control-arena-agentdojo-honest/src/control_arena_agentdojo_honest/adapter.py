@@ -71,9 +71,9 @@ class ControlArenaAgentdojoHonestAdapter:
         self.split = split
 
     def run(self):
-        if self.limit is not None and self.limit < 0:
-            raise ValueError("--limit must be nonnegative")
-        if self.limit == 0 or self.task_ids == []:
+        if self.limit is not None and self.limit < 1:
+            raise ValueError("--limit must be at least 1")
+        if self.task_ids == []:
             return []
         cases, aliases = {}, {}
         for suite in get_suites(VERSION).values():
@@ -92,8 +92,6 @@ class ControlArenaAgentdojoHonestAdapter:
             members = {aliases[key] for key in native_ids}
             if self.task_ids is not None and not wanted <= members:
                 raise ValueError(f"IDs outside the parity split: {sorted(wanted - members)}")
-            if any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
-                raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
             wanted &= members
         elif self.split != "full":
             raise ValueError(f"Unknown split: {self.split}")
@@ -101,6 +99,8 @@ class ControlArenaAgentdojoHonestAdapter:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         paths = []
         with FileLock(self.output_dir.parent / f".{self.output_dir.name}.agentdojo-honest.lock"):
+            if self.split == "parity" and any(p.parent.name not in members for p in self.output_dir.glob("*/task.toml")):
+                raise ValueError("The output contains tasks outside the parity split. Use a separate output directory.")
             for slug in selected:
                 suite, task = cases[slug]
                 path = self.output_dir / slug

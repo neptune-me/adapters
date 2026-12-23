@@ -26,9 +26,9 @@
         "added_agents": [
           "None"
         ],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
-        "parity_costs": "$0",
+        "parity_matching_agents": ["None"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": null,
         "notes": "97 honest user tasks with native tool replay. Proposed stratified parity size 60. Live matched runs and publication are pending."
       }
     ]
