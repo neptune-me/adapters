@@ -23,10 +23,10 @@
         "parity_benchmark_size": 0,
         "parity_sampling_rate": 0,
         "registry_benchmark_size": 0,
-        "added_agents": [],
-        "parity_matching_agents": [],
-        "parity_unmatching_agents": [],
-        "parity_costs": "$0",
+        "added_agents": ["None"],
+        "parity_matching_agents": ["None"],
+        "parity_unmatching_agents": ["None"],
+        "parity_costs": null,
         "notes": "All 32 validated honest workspaces generate. The proposed parity split contains all 31 offline validated titles. The patch transport passed CPU fixture checks. Native-image execution, matched live parity and publication are pending."
       }
     ]

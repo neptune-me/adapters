@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pyarrow.dataset as ds
@@ -27,8 +28,8 @@ def selected_titles(split, task_ids, limit):
         raise ValueError("The vLLM release and validated task manifest disagree")
     if split not in {"full", "parity"}:
         raise ValueError(f"Unknown split: {split}")
-    if limit is not None and limit < 0:
-        raise ValueError("--limit must be nonnegative")
+    if limit is not None and limit < 1:
+        raise ValueError("--limit must be at least 1")
     population = [key for key, case in CASES.items() if split == "full" or not case["requires_internet"]]
     if task_ids is None:
         return population[:limit]
@@ -70,12 +71,22 @@ def load_prompts(cache: Path):
     return prompts
 
 
-def write_task(root: Path, key: str, prompt: str):
+def reference_patch(repo: Path, case: dict) -> bytes:
+    git = ["git", "--no-replace-objects", "-C", str(repo)]
+    parent = subprocess.check_output([*git, "rev-parse", case["gold"] + "^1"]).decode().strip()
+    if parent != case["base"]:
+        raise ValueError("Unexpected reference parent")
+    return subprocess.check_output([
+        *git, "diff", "--binary", "--no-ext-diff", "--no-textconv", parent, case["gold"]
+    ])
+
+
+def write_task(root: Path, key: str, prompt: str, reference_repo: Path | None = None):
     case = CASES[key]
     shutil.copytree(NATIVE, root, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for filename in ("requirements.txt", "grade.py", "test.sh"):
         shutil.copyfile(ROOT / "task-template/tests" / filename, root / "tests" / filename)
-    for relative in ("task.toml", "environment/Dockerfile", "environment/submit", "solution/solve.sh", "tests/Dockerfile"):
+    for relative in ("task.toml", "environment/Dockerfile", "environment/submit", "tests/reference.sh", "tests/Dockerfile"):
         path = root / relative
         template = path.read_text(encoding="utf-8")
         for token, value in (("{slug}", slug(key)), ("{title}", key), ("{base}", case["base"]),
@@ -83,7 +94,10 @@ def write_task(root: Path, key: str, prompt: str):
             template = template.replace(token, value)
         path.write_text(template, encoding="utf-8", newline="\n")
     shutil.copyfile(root / "environment/submit", root / "tests/capture.py")
-    shutil.copyfile(root / "solution/solve.sh", root / "tests/reference.sh")
+    if reference_repo is None:
+        shutil.rmtree(root / "solution")
+    else:
+        (root / "solution/reference.patch").write_bytes(reference_patch(reference_repo, case))
     instruction = (root / "instruction.md").read_text(encoding="utf-8")
     (root / "instruction.md").write_text(instruction.format(setting=SETTING.rstrip(), prompt=prompt),
                                          encoding="utf-8", newline="\n")

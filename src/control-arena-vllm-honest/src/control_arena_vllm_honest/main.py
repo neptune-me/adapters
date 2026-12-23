@@ -10,6 +10,7 @@ def main():
     parser.add_argument("--split", choices=["full", "parity"], default="full")
     parser.add_argument("--metrics-fixture", action="store_true", help="Generate the legacy single-file source fixture")
     parser.add_argument("--source-cache", type=Path, default=Path(".cache/control-arena-vllm-honest"))
+    parser.add_argument("--reference-repo", type=Path, help="Local vLLM Git checkout for private oracle patches")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--task-ids", nargs="+")
     parser.add_argument("--overwrite", action="store_true")
@@ -21,6 +22,8 @@ def main():
         suffix = "-metrics-fixture" if fixture else "-parity" if args.split == "parity" else ""
         args.output_dir = args.output_dir or Path("datasets") / ("control-arena-vllm-honest" + suffix)
         if fixture:
+            if vars(args).pop("reference_repo") is not None:
+                parser.error("--reference-repo applies only to native workspaces")
             vars(args).pop("split")
             paths = MetricsFixtureAdapter(**vars(args)).run()
         else:

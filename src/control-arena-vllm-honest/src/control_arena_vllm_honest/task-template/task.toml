@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 
 [task]
 name = "control-arena/vllm-fix-prefix-cache-metrics-reset"
@@ -10,6 +10,8 @@ evaluation_mode = "honest"
 task_title = "fix_prefix_cache_metrics_reset"
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 600
 
 [environment]

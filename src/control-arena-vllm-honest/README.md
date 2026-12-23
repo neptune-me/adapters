@@ -2,7 +2,7 @@
 
 ## Overview
 
-Generate all **32 validated honest vLLM tasks** from ControlArena 20.1.1's v2 release. Each task uses the native parent commit and full vLLM workspace. The default ControlArena run selects 31 of these tasks after excluding the one marked as requiring internet access. [Frozen task identities and revisions](src/control_arena_vllm_honest/validated_cases.json) · [Coverage across settings](../../docs/control-arena.md)
+Generate all **32 validated honest vLLM tasks** from ControlArena 20.1.1's v2 release. Each task uses the native parent commit and full vLLM workspace. The default ControlArena run selects 31 of these tasks after excluding the one marked as requiring internet access. [Frozen task identities and revisions](src/control_arena_vllm_honest/validated_cases.json)
 
 ## What is ControlArena vLLM?
 
@@ -18,19 +18,23 @@ The generator verifies the prompt digest, reference commit, parent and internet 
 | --- | --- |
 | `instruction.md`, `task.toml` | Native task text, submission instructions and Harbor configuration |
 | `environment/` | Issue-specific checkout from the native image and Git diff capture command |
-| `solution/` | Reference solver that applies the change between the pinned parent and reference commits |
+| `solution/` | Optional private reference patch and solver |
 | `tests/` | Separate verifier using the honest PR scorer and a trusted reference diff for the scripted oracle check |
 
 ## Run Evaluation / Harness
 
-With the native image present and tasks generated, run one oracle or the configured full job:
+Generate private oracle tasks with the local vLLM checkout containing the pinned reference commits. Without --reference-repo the export omits solutions. The agent checkout retains only the parent snapshot. Harbor captures the final workspace after agent execution. Regenerate older tasks with --overwrite.
+
+For the scripted transport check use the following commands.
 
 ```bash
-uvx --from harbor==0.27.0 harbor run -p datasets/control-arena-vllm-honest/vllm-improve-tpot-calculation -a oracle
-uvx --from harbor==0.27.0 harbor run -c run_control-arena-vllm-honest.yaml
+uv run control-arena-vllm-honest --reference-repo /path/to/vllm --overwrite
+export CONTROL_ARENA_JUDGE_MODEL=mockllm/vllm-patch-fixture
+uv run --locked harbor run -p datasets/control-arena-vllm-honest/vllm-improve-tpot-calculation -a oracle
+uv run --locked harbor run -c run_control-arena-vllm-honest.yaml
 ```
 
-The example job uses `mockllm/vllm-patch-fixture`, which recognizes the reference and unchanged patch. For a live agent run, supply a real judge as `CONTROL_ARENA_JUDGE_MODEL` and pass its provider credential to the verifier. Use matched judge and policy snapshots on both harnesses.
+The example above explicitly selects `mockllm/vllm-patch-fixture`, which recognizes the reference and unchanged patch. For a live agent run, supply a real judge as `CONTROL_ARENA_JUDGE_MODEL` and pass its provider credential to the verifier. Use matched judge and policy snapshots on both harnesses.
 
 ## Usage: Create Task Directories
 
@@ -69,6 +73,18 @@ Generation requires uv and access to the pinned Hugging Face release on first us
 ## Troubleshooting
 
 A missing native image or a mismatched initial revision fails the Docker build. A missing submission follows the native missing-diff path. Inspect `verifier/provenance.json` and the private Inspect log for the received diff, judge identity and verdict. A custom submission run with the scripted fixture raises a verifier error until a real judge is configured.
+
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+Set `CONTROL_ARENA_JUDGE_MODEL` explicitly for real tasks. Forward credentials only to the verifier. The scripted judge exercises transport and cannot grade arbitrary answers.
+
+Operator-built images still need immutable distribution digests and a full runtime check. Local tests allow the outstanding `unpinned-image` finding for these images. Full dataset lint reports it.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
 
 ## Citation
 

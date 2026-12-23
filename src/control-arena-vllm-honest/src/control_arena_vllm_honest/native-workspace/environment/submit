@@ -11,7 +11,7 @@ def capture(repo: Path, base: str) -> bytes:
         git = ["git", "-C", str(repo), "-c", "core.fileMode=false"]
         subprocess.run([*git, "read-tree", base], check=True, env=env)
         subprocess.run([*git, "add", "--all", "--", ".", ":(top,exclude).venv"], check=True, env=env)
-        return subprocess.check_output([*git, "diff", base, "--cached"], env=env)
+        return subprocess.check_output([*git, "diff", "--binary", base, "--cached"], env=env)
 
 
 if __name__ == "__main__":

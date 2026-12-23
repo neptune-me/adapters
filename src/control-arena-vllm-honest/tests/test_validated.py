@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import io
 import json
 import runpy
@@ -50,12 +56,21 @@ class ValidatedWorkspaceTests(unittest.TestCase):
         key = "optimize_logprobs_computation"
         with tempfile.TemporaryDirectory() as tmp, patch.object(validated, "load_prompts", return_value={key: "Native task."}):
             root = Path(tmp)
-            adapter = ControlArenaVllmHonestAdapter(root, task_ids=["MT_" + key])
+            adapter = ControlArenaVllmHonestAdapter(root, limit=1, task_ids=["MT_" + key])
             path, = adapter.run()
             self.assertEqual(adapter.run(), [path])
+            check_task(path)
             case = validated.CASES[key]
             self.assertIn(case["base"], (path / "environment/Dockerfile").read_text())
-            self.assertIn(case["gold"], (path / "solution/solve.sh").read_text())
+            self.assertFalse((path / "solution").exists())
+            self.assertIn(case["gold"], (path / "tests/reference.sh").read_text())
+            adapter.reference_repo = root
+            with self.assertRaisesRegex(ValueError, "overwrite"):
+                adapter.run()
+            adapter.overwrite = True
+            with patch.object(validated, "reference_patch", return_value=b"private patch"):
+                adapter.run()
+            self.assertEqual((path / "solution/reference.patch").read_bytes(), b"private patch")
             for file in (path / "environment").iterdir():
                 self.assertNotIn(case["gold"], file.read_text())
             self.assertNotIn("reference", (path / "instruction.md").read_text(encoding="utf-8").lower().split("## submit")[-1])
@@ -84,13 +99,46 @@ class ValidatedWorkspaceTests(unittest.TestCase):
             (repo / ".github/metrics.txt").write_text("new\n")
             (repo / ".venv").mkdir()
             (repo / ".venv/installed.txt").write_text("irrelevant\n")
+            (repo / "binary").write_bytes(b"\x00\xff")
             captured = capture(repo, base)
+            self.assertIn(b"GIT binary patch", captured)
             self.assertEqual(git("diff", "--cached"), b"")
             git("add", "--all", "--", ".", ":(exclude).venv")
-            self.assertEqual(captured, git("-c", "core.fileMode=false", "diff", base, "--cached"))
+            self.assertEqual(captured, git("-c", "core.fileMode=false", "diff", "--binary", base, "--cached"))
             self.assertIn(b".github/metrics.txt", captured)
             self.assertIn(b"removed.py", captured)
+            git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.test",
+                "commit", "--quiet", "-m", "Reference")
+            gold = git("rev-parse", "HEAD").decode().strip()
+            self.assertEqual(validated.reference_patch(repo, {"base": base, "gold": gold}), captured)
+            with self.assertRaisesRegex(ValueError, "parent"):
+                validated.reference_patch(repo, {"base": gold, "gold": gold})
             self.assertNotIn(b"installed.txt", captured)
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    # These images are built by the operator. Require registry digests before publication.
+    for finding in findings:
+        if finding.rule == "unpinned-image":
+            line = Path(finding.path).read_text().splitlines()[finding.line - 1]
+            assert line.startswith("FROM vllm-control-arena:final"), finding
+    findings = [f for f in findings if f.rule != "unpinned-image"]
+    assert not findings, findings
+    assert [hook.command for hook in config.verifier.collect] == ["/usr/local/bin/submit"]
 
 
 if __name__ == "__main__":

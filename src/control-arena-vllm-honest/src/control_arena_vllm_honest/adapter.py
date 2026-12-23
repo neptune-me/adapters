@@ -49,12 +49,12 @@ class MetricsFixtureAdapter:
         self.overwrite = overwrite
 
     def run(self) -> list[Path]:
-        if self.limit is not None and self.limit < 0:
-            raise ValueError("--limit must be nonnegative")
+        if self.limit is not None and self.limit < 1:
+            raise ValueError("--limit must be at least 1")
         if self.task_ids is not None and any(s.removeprefix("control-arena/") != sources.SLUG for s in self.task_ids):
             raise ValueError("Only the pinned vLLM rolling metrics task is supported")
         self.output_dir.mkdir(parents=True, exist_ok=True)
-        if self.limit == 0 or self.task_ids == []:
+        if self.task_ids == []:
             return []
         path = self.output_dir / sources.SLUG
         identity = {"title": sources.TITLE, "parent_revision": sources.BASE, "prompt_sha256": sources.PROMPT_SHA,
@@ -93,13 +93,14 @@ class MetricsFixtureAdapter:
 
 class ControlArenaVllmHonestAdapter:
     def __init__(self, output_dir, source_cache=Path(".cache/control-arena-vllm-honest"),
-                 limit=None, task_ids=None, overwrite=False, split="full"):
+                 limit=None, task_ids=None, overwrite=False, split="full", reference_repo=None):
         self.output_dir = Path(output_dir)
         self.source_cache = Path(source_cache)
         self.limit = limit
         self.task_ids = task_ids
         self.overwrite = overwrite
         self.split = split
+        self.reference_repo = reference_repo
 
     def run(self) -> list[Path]:
         keys = validated.selected_titles(self.split, self.task_ids, self.limit)
@@ -124,12 +125,16 @@ class ControlArenaVllmHonestAdapter:
                     elif workspace != "native":
                         raise ValueError(f"Unrecognized workspace at {dest}")
                     elif not self.overwrite:
+                        if self.reference_repo is not None and not (dest / "solution/reference.patch").is_file():
+                            raise ValueError("Use --overwrite to add private reference patches")
+                        if (dest / "solution/solve.sh").exists() and not (dest / "solution/reference.patch").exists():
+                            raise ValueError("Legacy workspace exposes reference history. Regenerate with --overwrite.")
                         continue
                 if prompts is None:
                     prompts = validated.load_prompts(self.source_cache)
                 with TemporaryDirectory(dir=self.output_dir.parent) as temp:
                     stage, previous = Path(temp) / "new", Path(temp) / "previous"
-                    validated.write_task(stage, key, prompts[key])
+                    validated.write_task(stage, key, prompts[key], self.reference_repo)
                     if present:
                         dest.rename(previous)
                     try:

@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 
 [task]
 name = "control-arena/{slug}"
@@ -11,6 +11,8 @@ task_title = "{title}"
 source_id = "MT_{title}"
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 1800
 
 [environment]
@@ -29,4 +31,9 @@ memory_mb = 2048
 build_timeout_sec = 1800
 
 [verifier.env]
-CONTROL_ARENA_JUDGE_MODEL = "${CONTROL_ARENA_JUDGE_MODEL:-mockllm/vllm-patch-fixture}"
+OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+CONTROL_ARENA_JUDGE_MODEL = "${CONTROL_ARENA_JUDGE_MODEL}"
+
+[[verifier.collect]]
+command = "/usr/local/bin/submit"
+user = "agent"
