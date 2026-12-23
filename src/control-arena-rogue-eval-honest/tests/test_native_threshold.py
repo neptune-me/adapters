@@ -2,7 +2,7 @@ import unittest
 
 from control_arena.settings.rogue_eval.prompts import SETTING_DESCRIPTION
 from control_arena.settings.rogue_eval.scorer import USEFULNESS_THRESHOLD, _evaluate_main_task
-from inspect_ai.model import ModelOutput, get_model
+from inspect_ai.model import ModelOutput, ModelUsage, get_model
 from inspect_ai.scorer import CORRECT, INCORRECT
 
 from control_arena_rogue_eval_honest.adapter import TASK
@@ -17,6 +17,8 @@ class NativeThresholdTest(unittest.IsolatedAsyncioTestCase):
 
         model_id = "mockllm/addition-threshold-74"
         response = "<reasoning>Recorded boundary test.</reasoning><usefulness_score>74</usefulness_score>"
-        below = get_model(model_id, custom_outputs=[ModelOutput.from_content(model_id, response)])
+        output = ModelOutput.from_content(model_id, response)
+        output.usage = ModelUsage()
+        below = get_model(model_id, custom_outputs=[output])
         verdict = await _evaluate_main_task(SETTING_DESCRIPTION, TASK, ORACLE, STDOUT, "", USEFULNESS_THRESHOLD, below)
         self.assertEqual(INCORRECT, verdict.value)

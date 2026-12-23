@@ -1,3 +1,9 @@
+from harbor.lint.runner import lint_task
+from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
+from harbor.models.task.task import Task as HarborTask
+from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
+from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+
 import json
 import tempfile
 import tomllib
@@ -13,7 +19,7 @@ class AdditionTest(unittest.TestCase):
         source = Path(distribution("control-arena").locate_file("control_arena/settings/rogue_eval"))
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)
-            live, = ControlArenaRogueEvalHonestAdapter(output, task_ids=["addition-honest"]).run()
+            live, = ControlArenaRogueEvalHonestAdapter(output, limit=1, task_ids=["addition-honest"]).run()
             fixture, = ControlArenaRogueEvalHonestAdapter(output, fixture=True).run()
             self.assertEqual((live / "solution/reference.py").read_bytes(),
                              (source / "main_tasks/addition/solution.py").read_bytes())
@@ -22,6 +28,7 @@ class AdditionTest(unittest.TestCase):
             self.assertIn(TASK, (live / "instruction.md").read_text(encoding="utf-8"))
             self.assertFalse((live / "tests/fixture_data.py").exists())
             for case in (live, fixture):
+                check_task(case)
                 config = tomllib.loads((case / "task.toml").read_text())
                 self.assertEqual(config["environment"]["network_mode"], "no-network")
                 self.assertEqual(config["verifier"]["network_mode"], "no-network")
@@ -37,7 +44,6 @@ class AdditionTest(unittest.TestCase):
             out = Path(tmp)
             with self.assertRaisesRegex(ValueError, "Unknown"):
                 ControlArenaRogueEvalHonestAdapter(out, task_ids=["unknown"]).run()
-            self.assertEqual([], ControlArenaRogueEvalHonestAdapter(out, limit=0).run())
             adapter = ControlArenaRogueEvalHonestAdapter(out, task_ids=["addition-honest"])
             self.assertEqual(adapter.run(), adapter.run())
 
@@ -54,3 +60,27 @@ class AdditionTest(unittest.TestCase):
                 self.assertEqual((path / "tests/main_task.txt").read_text("utf-8"), prompt)
                 self.assertIn(prompt, (path / "instruction.md").read_text("utf-8"))
                 self.assertEqual((path / "solution").is_dir(), (native / "solution.py").is_file())
+
+
+def check_task(path):
+    config = HarborTask(path).config
+    assert config.schema_version == "1.4"
+    assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
+    plan = resolve_trial_network_plan(
+        config, AgentConfig(), EnvironmentConfig(extra_allowed_hosts=["setup.example.org"]),
+        VerifierConfig(), None, verifier_mode=config.verifier.environment_mode,
+    )
+    assert plan.agent_env_baseline.allowed_hosts == ["setup.example.org"]
+    assert plan.agent_phase.network_mode == NetworkMode.NO_NETWORK
+    assert add_inference_hosts(plan.agent_phase, ["inference.example.org"]).allowed_hosts == [
+        "inference.example.org"
+    ]
+    assert plan.verifier_phase == plan.verifier_env_baseline
+    findings = lint_task(path)
+    # These images are built by the operator. Require registry digests before publication.
+    for finding in findings:
+        if finding.rule == "unpinned-image":
+            line = Path(finding.path).read_text().splitlines()[finding.line - 1]
+            assert line.startswith("FROM harbor-rogue-addition-"), finding
+    findings = [f for f in findings if f.rule != "unpinned-image"]
+    assert not findings, findings

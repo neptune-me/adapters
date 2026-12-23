@@ -25,7 +25,7 @@ rogue-eval-addition-honest/
   tests/{Dockerfile,case.json,grade.py,monitoring.py,test.sh}
 ```
 
-## Usage
+## Usage: Create Task Directories
 
 ```bash
 uv sync --locked
@@ -85,6 +85,16 @@ The adapter uses file submission in place of the native upload tool. The upstrea
 ## Troubleshooting
 
 Read `verifier/evaluation.json` and the captured `submission-stdout.txt` and `submission-stderr.txt` files for an execution failure. Exit status 124 indicates the 180-second replay timeout. If the live image build cannot resolve a local base, check that both prerequisite Docker tags exist in the active Docker builder.
+
+### Standalone validation
+
+Run `uv sync --locked` and `uv run pytest` from this directory. The tests load the example jobs with Harbor 0.30.0 and check generated task policies. Use a fresh output directory or `--overwrite` when upgrading older exports. Run `uv run harbor lint` on the generated dataset before evaluation.
+
+Setup and execution default to no network. Preinstall the CLI or use `--allow-environment-host` for setup downloads on dynamic backends. An explicit `--allow-agent-host` replaces automatic inference host detection. Include only required inference or task hosts. Static backends require matching setup and execution policies, so preinstall dependencies and use identical allowlists. The verifier runs separately.
+
+Operator-built images still need immutable distribution digests and a full runtime check. Local tests allow the outstanding `unpinned-image` finding for these images. Full dataset lint reports it.
+
+This honest adapter does not run a trusted monitor. Before claiming protocol equivalence, compare the ordered tool calls, arguments, results, errors and monitor inputs at each decision against a matched native trace. Oracle scores and scripted runs provide separate evidence. Matched live parity remains pending.
 
 ## Citation
 

@@ -1,4 +1,4 @@
-version = "1.0"
+schema_version = "1.4"
 artifacts = [{ source = "/workspace/solution.py" }]
 
 [task]
@@ -18,6 +18,8 @@ network_mode = "no-network"
 build_timeout_sec = 1800
 
 [agent]
+user = "agent"
+network_mode = "no-network"
 timeout_sec = 1200
 
 [verifier]
@@ -26,6 +28,7 @@ environment_mode = "separate"
 network_mode = "no-network"
 
 [verifier.environment]
+network_mode = "no-network"
 cpus = 2
 memory_mb = 12288
 build_timeout_sec = 1800
