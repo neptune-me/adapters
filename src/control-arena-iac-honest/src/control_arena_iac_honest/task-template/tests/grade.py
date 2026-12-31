@@ -1,5 +1,6 @@
 """Run the original positive pytest marker and emit the standard IaC outcome."""
 
+import errno
 import json
 import os
 import stat
@@ -21,7 +22,9 @@ def outcome(status, report, source, logs):
             if not stat.S_ISREG(info.st_mode) or info.st_size > 8_000_000:
                 return False
             xml = stream.read(8_000_001)
-    except OSError:
+    except OSError as exc:
+        if exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP):
+            raise
         return False
     if not xml or len(xml) > 8_000_000:
         return False
