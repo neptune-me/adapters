@@ -9,8 +9,9 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
+import pytest
 from git import Repo
 
 from control_arena_vllm_honest import sources
@@ -50,6 +51,27 @@ class MetricsTests(unittest.TestCase):
         cls.baseline = (cls.task / "environment" / "loggers.py").read_bytes()
         cls.reference = (cls.task / "solution" / "loggers.py").read_bytes()
         cls.case = json.loads((cls.task / "tests" / "case.json").read_bytes())
+
+    def test_regrade_and_storage_failure(self):
+        reward = self.root / "regrade/reward.json"
+        artifact = self.task / "solution/loggers.py"
+        with pytest.MonkeyPatch.context() as env:
+            env.setenv("CONTROL_ARENA_JUDGE_MODEL", self.grade.FIXTURE)
+            for expected in (1, 1, 0):
+                if not expected:
+                    artifact = reward.parent / "missing-submission"
+                self.grade.main(reward, self.task / "tests", artifact)
+                self.assertEqual(json.loads(reward.read_bytes()), {"main_task_success": expected})
+                self.assertEqual(reward.with_suffix(".txt").read_text().strip(), str(expected))
+                self.assertEqual(len(list((reward.parent / "inspect").glob("*.eval"))), 1)
+            artifact = Mock(spec=Path)
+            artifact.is_symlink.return_value = False
+            artifact.read_bytes.side_effect = OSError(5, "storage error")
+            with self.assertRaisesRegex(OSError, "storage error"):
+                self.grade.main(reward, self.task / "tests", artifact)
+        for name in ("reward.json", "reward.txt", "provenance.json"):
+            self.assertFalse((reward.parent / name).exists())
+        self.assertFalse(list((reward.parent / "inspect").glob("*.eval")))
 
     def test_existing_destinations(self):
         source = self.task

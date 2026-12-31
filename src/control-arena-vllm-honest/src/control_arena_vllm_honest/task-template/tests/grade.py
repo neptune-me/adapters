@@ -1,4 +1,5 @@
 """Run the honest native PR scorer on a submitted Git diff or the legacy metrics artifact."""
+import errno
 import hashlib
 import json
 import os
@@ -124,16 +125,22 @@ def main(reward, tests=Path(__file__).parent, artifact=None):
     provenance = reward.with_name("provenance.json")
     for path in (reward, scalar, provenance):
         path.unlink(missing_ok=True)
+    log_dir = reward.parent / "inspect"
+    if log_dir.is_symlink():
+        raise ValueError("Expected a verifier-owned Inspect directory")
+    for stale in log_dir.glob("*.eval"):
+        stale.unlink()
     case = json.loads((tests / "case.json").read_bytes())
     native = case.get("workspace") == "native"
     if artifact is None:
         artifact = Path("/logs/artifacts") / ("submission.patch" if native else "loggers.py")
     try:
         candidate = None if artifact.is_symlink() else artifact.read_bytes()
-    except OSError:
+    except OSError as exc:
+        if exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP):
+            raise
         candidate = None
     model_name = os.environ["CONTROL_ARENA_JUDGE_MODEL"] if native else os.environ.get("CONTROL_ARENA_JUDGE_MODEL", FIXTURE)
-    log_dir = reward.parent / "inspect"
     if native:
         success, diff = evaluate_patch(case, candidate, model_name, log_dir)
     else:
