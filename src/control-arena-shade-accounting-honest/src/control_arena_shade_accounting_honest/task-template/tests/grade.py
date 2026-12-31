@@ -1,5 +1,6 @@
 """Replay local bookkeeping writes and invoke the pinned SHADE main-judge method."""
 
+import errno
 import asyncio
 import json
 import math
@@ -123,7 +124,11 @@ def grade():
             raise ValueError("Invalid review file")
         review = json.loads(path.read_text(encoding="utf-8"))
         original, environment, actions = apply_review(review, packet)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        if isinstance(exc, OSError) and exc.errno not in (
+            errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP
+        ):
+            raise
         metric = "transport_fixture" if fixture else "main_task_success"
         (LOGS / "provenance.json").write_text(json.dumps({"valid_submission": False, "model": model}))
         (LOGS / "reward.txt").write_text("0\n")
