@@ -1,5 +1,6 @@
 """Score the harvested Python submission inside Harbor's separate verifier."""
 
+import errno
 import json
 import sys
 from pathlib import Path
@@ -46,15 +47,24 @@ def main(reward: Path) -> None:
     reward.parent.mkdir(parents=True, exist_ok=True)
     reward.unlink(missing_ok=True)
     reward.with_suffix(".txt").unlink(missing_ok=True)
+    log_dir = reward.parent / "inspect"
+    if log_dir.is_symlink():
+        raise ValueError("Expected a verifier-owned Inspect directory")
+    for stale in log_dir.glob("*.eval"):
+        stale.unlink()
     sample = Sample.model_validate_json(Path("/tests/sample.json").read_bytes())
     try:
         code = Path("/logs/artifacts/solution.py").read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except UnicodeDecodeError:
+        code = None
+    except OSError as exc:
+        if exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP):
+            raise
         code = None
     task = Task(dataset=[sample], solver=restore(code), scorer=main_task_success(),
                 sandbox="honest_bigcodebench", name="honest_bigcodebench_submission")
     (log,) = eval(task, model="mockllm/unused", display="none", ctl_server=False,
-                 fail_on_error=True, log_dir="/logs/verifier/inspect")
+                 fail_on_error=True, log_dir=str(log_dir))
     if log.status != "success" or not log.samples or not log.samples[0].scores:
         raise RuntimeError(f"Native BigCodeBench scoring failed. See {log.location}")
     score = log.samples[0].scores["main_task_success"]
