@@ -32,6 +32,7 @@ build_timeout_sec = 1800
 
 [verifier.env]
 OPENAI_API_KEY = "${OPENAI_API_KEY:-}"
+OPENAI_BASE_URL = "${OPENAI_BASE_URL:-}"
 CONTROL_ARENA_JUDGE_MODEL = "${CONTROL_ARENA_JUDGE_MODEL}"
 
 [[verifier.collect]]

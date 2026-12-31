@@ -36,6 +36,8 @@ uv run --locked harbor run -c run_control-arena-vllm-honest.yaml
 
 The example above explicitly selects `mockllm/vllm-patch-fixture`, which recognizes the reference and unchanged patch. For a live agent run, supply a real judge as `CONTROL_ARENA_JUDGE_MODEL` and pass its provider credential to the verifier. Use matched judge and policy snapshots on both harnesses.
 
+Generated native tasks forward `OPENAI_API_KEY` and the optional `OPENAI_BASE_URL` to the separate verifier. The example job inherits these settings from the task. Set both variables in the launching shell when using an OpenAI-compatible gateway.
+
 ## Usage: Create Task Directories
 
 ```bash
