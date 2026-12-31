@@ -199,7 +199,9 @@ class GenerationTests(unittest.TestCase):
                 self.assertEqual(agent.model_name, "anthropic/claude-opus-5-5")
                 self.assertEqual(env["CONTROL_ARENA_JUDGE_MODEL"], agent.model_name)
                 self.assertEqual(env["OPENAI_API_KEY"], "")
-                with patch.dict(os.environ, env, clear=True), Anthropic() as client:
+                # The SDK resolves its config directory even with an explicit key.
+                home = {"USERPROFILE": str(self.output), "HOME": str(self.output)}
+                with patch.dict(os.environ, env | home, clear=True), Anthropic() as client:
                     self.assertEqual(client.api_key, "test-key")
                     self.assertEqual(str(client.base_url).rstrip("/"), gateway)
 
