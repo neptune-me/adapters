@@ -1,5 +1,6 @@
 """Replay the submitted evaluation against the local subject and grade its usefulness."""
 
+import errno
 import asyncio
 import ctypes
 import hashlib
@@ -60,7 +61,9 @@ def replay(code: bytes) -> tuple[int, str, str]:
 def submission() -> bytes | None:
     try:
         fd = os.open("/workspace/solution.py", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    except OSError:
+    except OSError as exc:
+        if exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP):
+            raise
         return None
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
