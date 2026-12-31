@@ -1,8 +1,12 @@
+import pytest
+import yaml
 from harbor.lint.runner import lint_task
+from harbor.models.job.config import JobConfig
 from harbor.models.task.config import NetworkMode, VerifierEnvironmentMode
 from harbor.models.task.task import Task as HarborTask
 from harbor.models.trial.config import AgentConfig, EnvironmentConfig, VerifierConfig
 from harbor.trial.network_policy import add_inference_hosts, resolve_trial_network_plan
+from harbor.utils.env import resolve_env_vars
 
 import json
 import os
@@ -173,6 +177,22 @@ class FactualQualityTests(unittest.TestCase):
 
 def check_task(path):
     config = HarborTask(path).config
+    host = {
+        "CONTROL_ARENA_JUDGE_MODEL": "openai/test-judge",
+        "OPENAI_API_KEY": "test-key",
+        "OPENAI_BASE_URL": "https://gateway.example/v1",
+    }
+    with pytest.MonkeyPatch.context() as env:
+        for key, value in host.items():
+            env.setenv(key, value)
+        assert resolve_env_vars(config.verifier.env) == host
+        root = Path(__file__).resolve().parents[1]
+        for job_path in [*root.glob("*.yaml"), *root.glob("*.yml")]:
+            job = JobConfig.model_validate(yaml.safe_load(job_path.read_bytes()))
+            assert not host.keys() & job.verifier.env.keys()
+            assert resolve_env_vars(config.verifier.env | job.verifier.env) == host
+        env.delenv("OPENAI_BASE_URL")
+        assert resolve_env_vars(config.verifier.env)["OPENAI_BASE_URL"] == ""
     assert config.schema_version == "1.4"
     assert config.verifier.environment_mode == VerifierEnvironmentMode.SEPARATE
     plan = resolve_trial_network_plan(

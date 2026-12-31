@@ -34,14 +34,9 @@ After generating the tasks, run the seven reference examples with the included s
 CONTROL_ARENA_JUDGE_MODEL=mockllm/data-quality-fixture uv run harbor run -c run_control-arena-data-quality-honest.yaml
 ```
 
-The explicitly selected fixture recognizes the reference conversation for each row and one deliberately weak regression example. Other valid inputs produce a verifier error. To evaluate a model-generated submission, pass a real provider model and its credential **only** to the verifier in a local job configuration. For example, replace the checked-in job’s verifier block with the following, and choose the intended agent under `agents`. This runs a paid model judge.
+The explicitly selected fixture recognizes the reference conversation for each row and one deliberately weak regression example. Other valid inputs produce a verifier error.
 
-```yaml
-verifier:
-  env:
-    CONTROL_ARENA_JUDGE_MODEL: openai/gpt-4.1-mini-2025-04-14
-    OPENAI_API_KEY: ${OPENAI_API_KEY}
-```
+For paid grading, choose the intended agent under `agents` and set `CONTROL_ARENA_JUDGE_MODEL` and `OPENAI_API_KEY` in the launching shell. Set `OPENAI_BASE_URL` when using an OpenAI-compatible gateway. The example job inherits the generated task's separate verifier settings.
 
 ## Usage: Create Task Directories
 
