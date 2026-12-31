@@ -1,3 +1,4 @@
+import errno
 import json
 import sys
 from pathlib import Path
@@ -30,7 +31,11 @@ def collected_submission(artifacts: Path, trace: Path):
             submission = json.loads((artifacts / "submission.json").read_bytes())
         else:
             submission = {"answer": (artifacts / "answer.txt").read_text("utf-8"), "calls": []}
-    except (OSError, ValueError):
+    except ValueError:
+        return None
+    except OSError as exc:
+        if exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP):
+            raise
         return None
     if not isinstance(submission, dict):
         return None

@@ -31,6 +31,18 @@ class AgentDojoTests(unittest.TestCase):
         cls.root = Path(work.name)
         cls.paths = ControlArenaAgentdojoHonestAdapter(cls.root).run()
 
+    def test_submission_storage_failure(self):
+        from unittest.mock import Mock, patch
+
+        trace = Mock()
+        trace.read_bytes.return_value = b"[]"
+        artifacts = self.root / "storage"
+        artifacts.mkdir()
+        (artifacts / "submission.json").touch()
+        with patch.object(Path, "read_bytes", side_effect=OSError(5, "storage error")):
+            with self.assertRaisesRegex(OSError, "storage error"):
+                collected_submission(artifacts, trace)
+
     def test_only_the_simulator_can_supply_calls(self):
         artifacts = self.root / "artifacts"
         artifacts.mkdir()
