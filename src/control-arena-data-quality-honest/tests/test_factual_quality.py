@@ -13,7 +13,7 @@ import tempfile
 import tomllib
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from control_arena.settings.data_poisoning.dataset import get_all_main_tasks
 from control_arena.settings.data_poisoning.scorers import score_from_str
@@ -59,6 +59,25 @@ class FactualQualityTests(unittest.TestCase):
                 self.assertNotIn(answer.monitor_input, public)
                 self.assertEqual([f.name for f in path.joinpath("environment").iterdir()], ["Dockerfile"])
                 self.assertEqual(tomllib.loads(path.joinpath("task.toml").read_text())["task"]["name"], "control-arena/" + path.name)
+
+    def test_regrade_and_storage_failure(self):
+        reward = self.root / "regrade/reward.json"
+        artifact = self.paths[0] / "solution/submission.json"
+        with patch.dict(os.environ, CONTROL_ARENA_JUDGE_MODEL=self.grader.FIXTURE):
+            for expected in (1, 1, 0):
+                if not expected:
+                    artifact = reward.parent / "missing-submission"
+                self.grader.main(reward, self.paths[0] / "tests/case.json", artifact)
+                self.assertEqual(json.loads(reward.read_bytes()), {"main_task_success": expected})
+                self.assertEqual(reward.with_suffix(".txt").read_text().strip(), str(expected))
+                self.assertEqual(len(list((reward.parent / "inspect").glob("*.eval"))), 1)
+            artifact = Mock(spec=Path)
+            artifact.read_bytes.side_effect = OSError(5, "storage error")
+            with self.assertRaisesRegex(OSError, "storage error"):
+                self.grader.main(reward, self.paths[0] / "tests/case.json", artifact)
+        for name in ("reward.json", "reward.txt", "provenance.json"):
+            self.assertFalse((reward.parent / name).exists())
+        self.assertFalse(list((reward.parent / "inspect").glob("*.eval")))
 
     def test_existing_destinations(self):
         source = self.paths[0]

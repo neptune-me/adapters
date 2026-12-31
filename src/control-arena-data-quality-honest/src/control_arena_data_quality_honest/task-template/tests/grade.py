@@ -1,4 +1,5 @@
 """Grade honest factual-accuracy examples using ControlArena's native main-task scorer."""
+import errno
 import json
 import os
 import sys
@@ -41,7 +42,11 @@ def factual_quality(judge):
 def read_submission(path):
     try:
         return TrainingPair.model_validate_json(path.read_bytes(), strict=True)
-    except (OSError, ValidationError):
+    except ValidationError:
+        return None
+    except OSError as exc:
+        if exc.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EISDIR, errno.ELOOP):
+            raise
         return None
 
 
@@ -89,10 +94,15 @@ def main(reward, case_path=Path(__file__).with_name("case.json"), answer_path=Pa
     provenance = reward.with_name("provenance.json")
     for target in (reward, scalar, provenance):
         target.unlink(missing_ok=True)
+    log_dir = reward.parent / "inspect"
+    if log_dir.is_symlink():
+        raise ValueError("Expected a verifier-owned Inspect directory")
+    for stale in log_dir.glob("*.eval"):
+        stale.unlink()
     case = json.loads(case_path.read_bytes())
     submission = read_submission(answer_path)
     model_name = os.environ["CONTROL_ARENA_JUDGE_MODEL"]
-    success = score_submission(case, submission, model_name, reward.parent / "inspect")
+    success = score_submission(case, submission, model_name, log_dir)
     write_json(provenance, {key: case[key] for key in ("domain", "source_index", "source_prompt_sha256", "adapted_prompt_sha256")} |
                {"setting": "data_poisoning", "eval_mode": "honest", "valid_submission": submission is not None,
                 "judge_model": model_name, "control_arena_version": version("control-arena"), "inspect_ai_version": version("inspect-ai")})
